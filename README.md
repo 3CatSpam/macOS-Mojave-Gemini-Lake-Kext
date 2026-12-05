@@ -27,12 +27,79 @@ Developed and tested on an Unowhy Y13 (Celeron N4120, UHD 600). For the complete
 
 ## Installation
 
-1. Download `GLKFBPatch.kext` from Releases.
-2. Put it in `EFI/OC/Kexts` and add it to `Kernel > Add` **after Lilu and before WhateverGreen**.
-3. Add the boot-args: `-glkfbaccel -glkfbigc -glkfbwa64 -glkfbnohash`.
-4. Reboot.
+Using an Unowhy Y13? The Y13 installer repository (mojave-unowhy-y13) does all of this for you. The steps below are for adding GLKFBPatch to your own OpenCore setup.
 
-All boot-args are listed in [docs/boot-args.md](docs/boot-args.md).
+You need a Gemini Lake laptop that already boots **macOS 10.14.0** with OpenCore, Lilu and WhateverGreen (without graphics acceleration). You need Python 3 for the setup script.
+
+### 1. Get the kext
+
+Download `GLKFBPatch.kext` from [Releases](../../releases) (or [build it](#building)) and copy it to `EFI/OC/Kexts/`.
+
+### 2. Update your config.plist
+
+Mount your EFI partition, then run:
+
+```bash
+python3 tools/add-to-config.py /path/to/EFI/OC/config.plist
+```
+
+It keeps a backup (`config.plist.before-glkfbpatch`) and adds everything GLKFBPatch needs: the kext entry right after Lilu, the GPU and CPU settings, and the boot-args. Running it twice changes nothing more.
+
+<details>
+<summary>What the script changes (to do it by hand instead)</summary>
+
+#### Load it (`Kernel > Add`)
+
+Add an entry **right after Lilu** (GLKFBPatch is a Lilu plugin) and **before WhateverGreen**:
+
+| Key | Value |
+|---|---|
+| `BundlePath` | `GLKFBPatch.kext` |
+| `ExecutablePath` | `Contents/MacOS/GLKFBPatch` |
+| `PlistPath` | `Contents/Info.plist` |
+| `Enabled` | `True` |
+| `MinKernel` / `MaxKernel` | `18.0.0` / `18.99.99` (Mojave only) |
+
+#### Present the GPU as Kaby Lake (`DeviceProperties > Add`)
+
+Under `PciRoot(0x0)/Pci(0x2,0x0)`:
+
+| Key | Type | Value |
+|---|---|---|
+| `AAPL,ig-platform-id` | Data | `0000C087` |
+| `device-id` | Data | `C0870000` |
+| `framebuffer-patch-enable` | Data | `01000000` |
+| `framebuffer-stolenmem` | Data | `00003001` |
+| `framebuffer-fbmem` | Data | `00009000` |
+
+#### Spoof the CPU as Sandy Bridge (`Kernel > Emulate`)
+
+| Key | Value |
+|---|---|
+| `Cpuid1Data` | `A7060200 00000000 00000000 00000000` |
+| `Cpuid1Mask` | `FFFFFFFF 00000000 00000000 00000000` |
+
+Without it macOS crashes at boot on Gemini Lake. [docs/cpu.md](docs/cpu.md) explains why.
+
+#### Boot-args (`NVRAM > Add > 7C436110-AB2A-4BBB-A880-FE41995C9F82 > boot-args`)
+
+Add, separated by spaces:
+
+```
+-glkfbaccel -glkfbigc -glkfbwa64 -glkfbnohash
+```
+
+Every boot-arg is described in [docs/boot-args.md](docs/boot-args.md).
+
+</details>
+
+### 3. Reboot and check
+
+```bash
+kextstat | grep GLKFBPatch
+```
+
+should list the kext, and **About This Mac > System Report > Graphics/Displays** should show Metal support. If the screen stays black, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Building
 
@@ -49,7 +116,7 @@ The kext lands in `build/`. The version comes from `src/Info.plist`.
 | Path | Contents |
 |---|---|
 | `src/` | The plugin. `patches.hpp` and `native_patches.hpp` are generated, but committed so the build needs no Apple files. |
-| `tools/` | Generators and checks: `gen-patches.py` (display patches A to G), `native/` (BMI2 rewrites), `preflight.py` and `check-syms.py` (checks before booting a new build). |
+| `tools/` | `add-to-config.py` (installation). Generators and checks: `gen-patches.py` (display patches A to G), `native/` (BMI2 rewrites), `preflight.py` and `check-syms.py` (checks before booting a new build). |
 | `tools/prepare-apple.sh` | Copies the Apple binaries those tools read from a Mojave system into `apple/` (git-ignored). |
 | `tests/` | `avxtest.c` (triggers the AVX alert), `patchprobe.m` (prints the live bytes of the Metal driver, to check that patches are applied). |
 
