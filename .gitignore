@@ -3,3 +3,4 @@ apple/
 build/
 tools/native/native_report.txt
 .DS_Store
+.history/

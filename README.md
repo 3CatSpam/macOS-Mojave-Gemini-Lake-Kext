@@ -76,6 +76,8 @@ GLKFBPatch targets Gemini Lake on macOS 10.14.0 (Mojave) today. Planned :
   - Tiger Lake: Iris Xe / UHD Graphics (11th gen Core)
   - Alder Lake and Raptor Lake: Iris Xe, UHD 710 / 730 / 770 (12th to 14th gen Core)
 
+I likely won't be able to physically help, as i do not (yet) own these devices
+
 If you have a request (a GPU, a laptop, a macOS version), open an issue or contact me: **@3CatSpam**.
 
 ## Using this work
