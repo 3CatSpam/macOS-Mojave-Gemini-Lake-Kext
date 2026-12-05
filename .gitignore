@@ -1,0 +1,5 @@
+# Apple binaries copied by tools/prepare-apple.sh: never commit them
+apple/
+build/
+tools/native/native_report.txt
+.DS_Store
